@@ -1,0 +1,13 @@
+[package]
+name = "craft-claude-panel"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Claude Assistant side panel for WordCraft, DeckCraft and GridCraft (ArtCraft add-on)."
+publish = false
+
+# egui and serde_json come from the host workspace, so the panel builds against the same egui
+# fork (and [patch] section) as the app it is copied into.
+[dependencies]
+egui = { workspace = true }
+serde_json = { workspace = true }

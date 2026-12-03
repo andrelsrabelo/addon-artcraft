@@ -1,0 +1,60 @@
+# ---- Rust ----
+target/
+**/*.rs.bk
+*.pdb
+
+# ---- Node / Tauri / web tooling ----
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+src-tauri/target/
+src-tauri/gen/
+.vite/
+.next/
+.turbo/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- Build output and installers ----
+dist/
+build/
+out/
+*.exe
+*.msi
+*.msix
+*.zip
+*.wixpdb
+*.wixobj
+
+# ---- Secrets and local settings ----
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.key
+
+# ---- OS and editors ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# ---- Agent tool files ----
+.claude/
+.cursor/
+plan/

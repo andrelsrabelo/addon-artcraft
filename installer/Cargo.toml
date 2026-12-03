@@ -1,0 +1,16 @@
+[package]
+name = "crafting-claude-addon-setup"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Installs the Claude Assistant panel into local WordCraft, GridCraft and DeckCraft checkouts."
+publish = false
+
+[[bin]]
+name = "CraftingClaudeAddon-Setup"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "x11"] }
+egui = { workspace = true }
+

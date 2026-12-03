@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["addons/*", "installer"]
+
+# Used to build and test the add-ons on their own. Inside an ArtCraft app an add-on crate takes
+# these from the app's workspace (and its egui fork) instead, so keep versions in step with the apps.
+[workspace.dependencies]
+egui = "0.37"
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+codegen-units = 1
