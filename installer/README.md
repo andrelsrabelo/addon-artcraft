@@ -54,6 +54,13 @@ Opções: `--apps`, `--no-build`, `--debug` (build sem `--release`), `--clone`.
 
 O resultado vai para `dist/`, que o Git ignora.
 
+## Release
+
+O workflow `.github/workflows/installer.yml` compila o `.exe` no Windows (MSVC) a cada PR e
+em execução manual (artefato `CraftingClaudeAddon-Setup`). Ao publicar uma release no GitHub
+(Releases > Draft a new release, com uma tag como `v0.1.0`), ele anexa
+`CraftingClaudeAddon-Setup.exe` e o `.sha256` a essa release.
+
 ## Requisitos na máquina do usuário
 
 O instalador recompila os apps, então precisa de Rust 1.95 ou mais novo e do Visual Studio Build
