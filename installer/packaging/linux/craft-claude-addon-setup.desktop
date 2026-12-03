@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Crafting Claude Add-on
+Comment=Instala o painel Claude Assistant no WordCraft, GridCraft e DeckCraft
+Exec=CraftingClaudeAddon-Setup
+Icon=craft-claude-addon-setup
+Terminal=false
+Categories=Development;Office;

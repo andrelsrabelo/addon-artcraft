@@ -1,0 +1,59 @@
+# .deb and .rpm for the installer (nfpm: https://nfpm.goreleaser.com). package.sh stages the tree
+# in ${STAGE} and exports VERSION and NFPM_ARCH. Same floor as the ArtCraft apps' Linux packages:
+# built on Ubuntu 22.04, so glibc >= 2.35.
+name: crafting-claude-addon
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: 1
+section: devel
+priority: optional
+maintainer: addon-artcraft maintainers
+homepage: https://github.com/andrelsrabelo/addon-artcraft
+license: MIT OR Apache-2.0
+description: |-
+  Installs the Claude Assistant side panel into local checkouts of WordCraft,
+  GridCraft and DeckCraft, with backups, and rebuilds the apps.
+
+# The binary links glibc and libgcc_s; windowing (X11/Wayland, xkbcommon) and OpenGL are loaded at
+# runtime. git is what the installer runs to fetch missing checkouts, so it is a recommendation;
+# cargo comes from rustup, not the distro, so it is not listed.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libgcc-s1
+      - libxkbcommon0
+      - libgl1 | libegl1
+    recommends:
+      - libwayland-client0
+      - libxkbcommon-x11-0
+      - libx11-6
+      - libxcursor1
+      - libxi6
+      - libxrandr2
+      - git
+      - xdg-utils
+  rpm:
+    depends:
+      - libc.so.6()(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - (libGL.so.1()(64bit) or libEGL.so.1()(64bit))
+    recommends:
+      - libwayland-client
+      - libxkbcommon-x11
+      - git
+
+contents:
+  - src: ${STAGE}/bin/CraftingClaudeAddon-Setup
+    dst: /usr/bin/CraftingClaudeAddon-Setup
+    file_info:
+      mode: 0755
+  - src: ${STAGE}/share/applications/craft-claude-addon-setup.desktop
+    dst: /usr/share/applications/craft-claude-addon-setup.desktop
+  - src: ${STAGE}/share/icons/hicolor/scalable/apps/craft-claude-addon-setup.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/craft-claude-addon-setup.svg
+  - src: ${STAGE}/share/doc/crafting-claude-addon/README.md
+    dst: /usr/share/doc/crafting-claude-addon/README.md

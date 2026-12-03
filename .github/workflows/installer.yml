@@ -1,5 +1,10 @@
-# Builds CraftingClaudeAddon-Setup.exe on Windows (MSVC) and, when a release is published,
-# attaches it and its SHA-256 to that release.
+# Builds CraftingClaudeAddon-Setup for the platforms the ArtCraft apps ship on, and attaches the
+# results to a release when one is published.
+#
+#   Windows x86_64   .exe                              windows-latest (MSVC)
+#   Linux x86_64     .tar.gz .deb .rpm .AppImage       ubuntu-22.04      (glibc >= 2.35)
+#   Linux aarch64    .tar.gz .deb .rpm .AppImage       ubuntu-22.04-arm  (glibc >= 2.35)
+#   Linux riscv64    .tar.gz (cross-compiled)          ubuntu-24.04      (glibc >= 2.39)
 name: installer
 
 on:
@@ -45,10 +50,86 @@ jobs:
           Get-Content dist\CraftingClaudeAddon-Setup.exe.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: CraftingClaudeAddon-Setup
+          name: CraftingClaudeAddon-Setup-windows-x86_64
           path: dist/*
       - name: Attach to release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/CraftingClaudeAddon-Setup.exe dist/CraftingClaudeAddon-Setup.exe.sha256 --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/CraftingClaudeAddon-Setup.exe dist/CraftingClaudeAddon-Setup.exe.sha256 --clobber --repo "${{ github.repository }}"
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: ubuntu-22.04
+            formats: tar deb rpm appimage
+          - arch: aarch64
+            os: ubuntu-22.04-arm
+            formats: tar deb rpm appimage
+          - arch: riscv64
+            os: ubuntu-24.04
+            formats: tar
+            target: riscv64gc-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write # gh release upload
+    env:
+      NFPM_VERSION: v2.43.0
+    steps:
+      - name: Checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch -q --depth=1 --no-tags "https://github.com/${{ github.repository }}" "+$REF:refs/remotes/origin/ci"
+          git checkout -q --detach refs/remotes/origin/ci
+          git log -1 --format='checked out %H'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Cross toolchain (riscv64)
+        if: matrix.target != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-riscv64-linux-gnu
+          echo "CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER=riscv64-linux-gnu-gcc" >> "$GITHUB_ENV"
+      - name: Test
+        if: matrix.target == ''
+        run: cargo test --workspace --locked
+      - name: Packaging tools
+        if: contains(matrix.formats, 'deb')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "${{ matrix.arch }}" in x86_64) a=x86_64 ;; aarch64) a=arm64 ;; esac
+          mkdir -p "$RUNNER_TEMP/bin"
+          gh release download "$NFPM_VERSION" --repo goreleaser/nfpm --pattern "nfpm_*_Linux_${a}.tar.gz" --output - | tar -xz -C "$RUNNER_TEMP/bin" nfpm
+          gh release download continuous --repo AppImage/appimagetool --pattern "appimagetool-${{ matrix.arch }}.AppImage" --output "$RUNNER_TEMP/bin/appimagetool"
+          chmod +x "$RUNNER_TEMP/bin/appimagetool"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          # Runners have no FUSE: let AppImages (appimagetool itself) extract and run.
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+      - name: Build and package
+        run: installer/packaging/linux/package.sh --formats "${{ matrix.formats }}" ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+      - name: Smoke test (CLI mode, no window)
+        if: matrix.target == ''
+        run: |
+          tar -xzf dist/*-linux-${{ matrix.arch }}.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP"/CraftingClaudeAddon-Setup-*/bin/CraftingClaudeAddon-Setup --cli status --suite "$RUNNER_TEMP/empty-suite"
+          sudo apt-get install -y -qq ./dist/*-linux-${{ matrix.arch }}.deb
+          CraftingClaudeAddon-Setup --cli status --suite "$RUNNER_TEMP/empty-suite"
+          ./dist/*-linux-${{ matrix.arch }}.AppImage --cli status --suite "$RUNNER_TEMP/empty-suite"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CraftingClaudeAddon-Setup-linux-${{ matrix.arch }}
+          path: dist/*
+      - name: Attach to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber --repo "${{ github.repository }}"

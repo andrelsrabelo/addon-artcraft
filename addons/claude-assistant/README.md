@@ -36,7 +36,8 @@ docs/
 ## Requisitos
 
 - Claude Code instalado e autenticado (rode `claude` uma vez num terminal). O painel procura
-  `claude.exe` ou `claude.cmd` no PATH, em `%USERPROFILE%\.local\bin` e em `%APPDATA%\npm`. A
+  `claude` no PATH e em `~/.local/bin` e `~/.claude/local` (Linux), ou `claude.exe`/`claude.cmd` no
+  PATH, em `%USERPROFILE%\.local\bin` e em `%APPDATA%\npm` (Windows). A
   variável `CRAFT_CLAUDE_EXE` força um caminho.
 - O app recompilado com o add-on, feito pelo [instalador](../../installer/).
 
