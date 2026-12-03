@@ -265,6 +265,9 @@ pub fn uninstall(opts: &Options, log: Log) -> Result<(), String> {
             }
             backup(&repo, app, log)?;
             restore(&repo, app, log)?;
+            if !cfg!(windows) {
+                remove_shortcut(app, log);
+            }
             if opts.build {
                 build(&repo, app, opts.release, log)?;
             }
@@ -294,24 +297,68 @@ pub fn exe_path(repo: &Path, app: App, release: bool) -> PathBuf {
     repo.join("target").join(if release { "release" } else { "debug" }).join(name)
 }
 
-/// A desktop shortcut "<App> + Claude" to the built executable (Windows, through PowerShell).
+/// A shortcut "<App> + Claude" to the built executable: a `.lnk` on the Windows desktop (through
+/// PowerShell), or a `.desktop` entry in `~/.local/share/applications` on Linux and the BSDs.
 fn shortcut(repo: &Path, app: App, release: bool, log: Log) {
     let exe = exe_path(repo, app, release);
-    if !cfg!(windows) {
+    if cfg!(windows) {
+        let script = format!(
+            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\\{title} + Claude.lnk');$s.TargetPath='{exe}';$s.WorkingDirectory='{dir}';$s.Save()",
+            title = app.title(),
+            exe = exe.display().to_string().replace('\'', "''"),
+            dir = repo.display().to_string().replace('\'', "''")
+        );
+        let mut c = Command::new("powershell");
+        c.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
+        match run(c, log) {
+            Ok(()) => log(format!("  atalho criado na Área de Trabalho: {} + Claude", app.title())),
+            Err(e) => log(format!("  atalho não criado: {e}")),
+        }
+        return;
+    }
+    if cfg!(target_os = "macos") {
         log(format!("  executável: {}", exe.display()));
         return;
     }
-    let script = format!(
-        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\\{title} + Claude.lnk');$s.TargetPath='{exe}';$s.WorkingDirectory='{dir}';$s.Save()",
+    match desktop_entry(repo, app, &exe) {
+        Ok(path) => log(format!("  atalho criado no menu de aplicativos: {}", path.display())),
+        Err(e) => log(format!("  atalho não criado: {e} (executável: {})", exe.display())),
+    }
+}
+
+/// Where per-user `.desktop` entries go: `$XDG_DATA_HOME/applications` or `~/.local/share/applications`.
+fn applications_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share"))).map(|d| d.join("applications"))
+}
+
+fn desktop_entry_path(app: App) -> Option<PathBuf> {
+    applications_dir().map(|d| d.join(format!("craft-claude-{}.desktop", app.id())))
+}
+
+fn desktop_entry(repo: &Path, app: App, exe: &Path) -> Result<PathBuf, String> {
+    let path = desktop_entry_path(app).ok_or("HOME is not set")?;
+    fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
+    // Exec and Path values are quoted per the Desktop Entry spec; the app's own icon is used when
+    // the checkout has it.
+    let quote = |p: &Path| format!("\"{}\"", p.display().to_string().replace('\\', "\\\\").replace('"', "\\\"").replace('`', "\\`").replace('$', "\\$"));
+    let icon = repo.join("assets").join("icons").join(format!("{}.svg", app.id()));
+    let text = format!(
+        "[Desktop Entry]\nType=Application\nName={title} + Claude\nComment={title} com o painel Claude Assistant\nExec={exe} %F\nPath={dir}\nIcon={icon}\nTerminal=false\nCategories=Office;\n",
         title = app.title(),
-        exe = exe.display().to_string().replace('\'', "''"),
-        dir = repo.display().to_string().replace('\'', "''")
+        exe = quote(exe),
+        dir = repo.display(),
+        icon = if icon.is_file() { icon.display().to_string() } else { format!("ai.storyteller.{}", app.id()) },
     );
-    let mut c = Command::new("powershell");
-    c.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
-    match run(c, log) {
-        Ok(()) => log(format!("  atalho criado na Área de Trabalho: {} + Claude", app.title())),
-        Err(e) => log(format!("  atalho não criado: {e}")),
+    fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+/// Removes the `.desktop` entry Install created, if any.
+fn remove_shortcut(app: App, log: Log) {
+    if let Some(p) = desktop_entry_path(app).filter(|p| p.is_file()) {
+        if fs::remove_file(&p).is_ok() {
+            log(format!("  atalho removido: {}", p.display()));
+        }
     }
 }
 

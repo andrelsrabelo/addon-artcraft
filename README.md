@@ -13,7 +13,7 @@ instalador recompila o app. Nada é enviado aos repositórios oficiais.
 | [`addons/`](addons/) | Um add-on por subpasta, cada um com seu crate, README e docs. |
 | [`addons/claude-assistant/`](addons/claude-assistant/) | Painel lateral do Claude nos três editores. |
 | [`shared/`](shared/) | Código reaproveitável entre add-ons (vazio por enquanto). |
-| [`installer/`](installer/) | `CraftingClaudeAddon-Setup.exe`: instala, atualiza e desinstala, com backup. |
+| [`installer/`](installer/) | `CraftingClaudeAddon-Setup` para Windows e Linux (x86_64, aarch64, riscv64): instala, atualiza e desinstala, com backup. |
 | [`docs/`](docs/) | Arquitetura geral e guia para criar um novo add-on. |
 
 ## Começo rápido
@@ -22,4 +22,4 @@ instalador recompila o app. Nada é enviado aos repositórios oficiais.
 cargo test
 ```
 
-Gerar o instalador para Windows: veja [`installer/README.md`](installer/README.md).
+Gerar o instalador (Windows `.exe`; Linux `.tar.gz`, `.deb`, `.rpm`, AppImage): veja [`installer/README.md`](installer/README.md).
