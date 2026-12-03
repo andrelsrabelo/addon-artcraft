@@ -17,7 +17,19 @@ jobs:
     permissions:
       contents: write # gh release upload
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object IDs, and actions/checkout fetches by a truncated
+      # 40-character hash, which such a repository doesn't have. Fetch by ref name instead.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch -q --depth=1 --no-tags "https://github.com/${{ github.repository }}" "+$REF:refs/remotes/origin/ci"
+          git checkout -q --detach refs/remotes/origin/ci
+          git log -1 --format='checked out %H'
       - uses: dtolnay/rust-toolchain@stable
       - name: Test
         run: cargo test --workspace --locked
